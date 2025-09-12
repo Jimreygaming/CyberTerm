@@ -1,0 +1,2006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CYBERPUNK SECURITY TERMINAL</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Courier New', monospace;
+        }
+
+        body {
+            background-color: #0a0a0a;
+            color: #00ff41;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+            background-image: 
+                linear-gradient(rgba(0, 30, 0, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 30, 0, 0.1) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        /* Scan lines overlay */
+        .scan-lines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Terminal header */
+        .terminal-header {
+            background: linear-gradient(90deg, #0a0a0a, #001a00, #0a0a0a);
+            padding: 12px 20px;
+            border-bottom: 1px solid #00ff41;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.3);
+            position: relative;
+            z-index: 10;
+        }
+
+        .terminal-title {
+            font-size: 1.8rem;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px #00ff41;
+            font-weight: bold;
+            color: #00ff41;
+        }
+
+        .access-codes {
+            display: flex;
+            gap: 30px;
+        }
+
+        .code {
+            font-size: 1.2rem;
+            letter-spacing: 1px;
+            position: relative;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            color: #00ffcc;
+        }
+
+        .code::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 100%;
+            height: 1px;
+            background: #00ff41;
+            box-shadow: 0 0 5px #00ff41;
+        }
+
+        /* Main content grid */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 15px;
+            padding: 20px;
+            height: calc(100vh - 180px);
+        }
+
+        /* Panel styling */
+        .panel {
+            background: rgba(5, 15, 5, 0.85);
+            border: 1px solid #00cc33;
+            border-radius: 4px;
+            padding: 15px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 
+                inset 0 0 15px rgba(0, 255, 65, 0.3), 
+                0 0 20px rgba(0, 255, 65, 0.2);
+            z-index: 5;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(rgba(0, 30, 0, 0.3) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 30, 0, 0.3) 1px, transparent 1px);
+            background-size: 20px 20px;
+            pointer-events: none;
+        }
+
+        .panel-title {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 5px #00ff41;
+            color: #00ff99;
+            border-bottom: 1px solid #00cc33;
+            padding-bottom: 8px;
+        }
+
+        /* Circuit board center panel */
+        .circuit-board {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .circuit-grid {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: 
+                linear-gradient(rgba(0, 30, 0, 0.2) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 30, 0, 0.2) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        .circuit-node {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #00ff41;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #00ff41;
+            z-index: 2;
+        }
+
+        .circuit-line {
+            position: absolute;
+            background: #00cc33;
+            box-shadow: 0 0 4px #00ff41;
+            z-index: 1;
+        }
+
+        .circuit-pulse {
+            position: absolute;
+            height: 4px;
+            background: #00ffcc;
+            box-shadow: 0 0 8px #00ffcc;
+            border-radius: 2px;
+            z-index: 3;
+            animation: pulseMove 2s linear;
+        }
+
+        /* Globe container */
+        .globe-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            position: relative;
+        }
+
+        #globeCanvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+        }
+
+        .radar-sweep {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            clip-path: polygon(50% 50%, 100% 0, 100% 100%);
+            background: linear-gradient(45deg, transparent 70%, rgba(0, 255, 65, 0.3) 100%);
+            animation: radarRotate 4s linear infinite;
+            pointer-events: none;
+        }
+
+        /* Enhanced globe styles */
+        .globe-controls {
+            position: absolute;
+            bottom: 10px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            z-index: 10;
+        }
+        
+        .target-info {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(5, 15, 5, 0.9);
+            border: 1px solid #00cc33;
+            border-radius: 4px;
+            padding: 10px;
+            font-size: 0.8rem;
+            max-width: 200px;
+            display: none;
+            z-index: 10;
+            box-shadow: 0 0 10px rgba(0, 255, 65, 0.3);
+        }
+        
+        .target-info h4 {
+            color: #00ffcc;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #00cc33;
+            padding-bottom: 5px;
+        }
+        
+        .target-info p {
+            margin: 5px 0;
+            color: #00ff99;
+        }
+        
+        .signal-strength {
+            height: 5px;
+            background: #003300;
+            border-radius: 3px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        
+        .signal-fill {
+            height: 100%;
+            background: #00ff41;
+            width: 0%;
+            transition: width 0.5s;
+        }
+
+        /* Transaction stream display */
+        .transaction-stream {
+            height: 80%;
+            overflow: hidden;
+            position: relative;
+            background: rgba(0, 10, 0, 0.5);
+            padding: 10px;
+            border: 1px solid rgba(0, 255, 65, 0.2);
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .transaction-line {
+            margin-bottom: 8px;
+            padding: 4px;
+            border-left: 2px solid #00ff41;
+            padding-left: 8px;
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        .transaction-type {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin-right: 8px;
+            font-weight: bold;
+            font-size: 10px;
+        }
+
+        .transaction-type.cc {
+            background: rgba(255, 0, 102, 0.2);
+            color: #ff0066;
+            border: 1px solid #ff0066;
+        }
+
+        .transaction-type.tel {
+            background: rgba(0, 255, 204, 0.2);
+            color: #00ffcc;
+            border: 1px solid #00ffcc;
+        }
+
+        .transaction-type.web {
+            background: rgba(255, 204, 0, 0.2);
+            color: #ffcc00;
+            border: 1px solid #ffcc00;
+        }
+
+        .transaction-time {
+            color: #00cc99;
+            margin-right: 8px;
+        }
+
+        .transaction-details {
+            color: #00ff99;
+        }
+
+        /* Buttons */
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .cyber-button {
+            background: rgba(0, 30, 0, 0.7);
+            border: 1px solid #00cc33;
+            color: #00ff41;
+            padding: 8px 15px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+            font-weight: bold;
+            box-shadow: 0 0 5px rgba(0, 255, 65, 0.3);
+        }
+
+        .cyber-button:hover {
+            background: rgba(0, 80, 0, 0.7);
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.5);
+        }
+
+        .cyber-button::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 65, 0.3), transparent);
+            transition: all 0.5s;
+            animation: shimmer 2s infinite;
+        }
+
+        .cyber-button:hover::after {
+            left: 100%;
+        }
+
+        /* Status indicators */
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            font-size: 0.9rem;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #333;
+            position: relative;
+        }
+
+        .status-indicator.active {
+            background: #00ff41;
+            box-shadow: 0 0 8px #00ff41;
+        }
+
+        .status-indicator.active::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #00ff41;
+            animation: pulse 1.5s infinite;
+        }
+
+        /* Chart containers */
+        .chart-container {
+            width: 100%;
+            height: 80%;
+            position: relative;
+        }
+
+        .bandwidth-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            font-size: 0.8rem;
+        }
+
+        .bandwidth-stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .bandwidth-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #00ffcc;
+            text-shadow: 0 0 5px #00ff41;
+        }
+
+        .bandwidth-label {
+            color: #00cc99;
+        }
+
+        /* Matrix */
+        #matrixCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100;
+            height: 100;
+            z-index: 0;
+            pointer-events: none;
+            background: transparent;
+        }
+
+        /* Command Terminal */
+        .command-terminal {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100px;
+            background: rgba(5, 15, 5, 0.95);
+            border-top: 1px solid #00cc33;
+            padding: 10px 20px;
+            box-shadow: 0 -5px 15px rgba(0, 255, 65, 0.2);
+            z-index: 20;
+        }
+
+        .terminal-input {
+            display: flex;
+            align-items: center;
+            height: 100%;
+        }
+
+        .prompt {
+            color: #00ff41;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        #commandInput {
+            background: transparent;
+            border: none;
+            color: #00ff41;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            width: 100%;
+            outline: none;
+            caret-color: #00ff41;
+        }
+
+        .terminal-output {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            width: 100%;
+            max-height: 200px;
+            overflow-y: auto;
+            background: rgba(5, 15, 5, 0.95);
+            border-top: 1px solid #00cc33;
+            padding: 10px 20px;
+            display: none;
+        }
+
+        .terminal-output.active {
+            display: block;
+        }
+
+        .output-line {
+            margin-bottom: 5px;
+            color: #00ff99;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+
+        /* Animations */
+        @keyframes radarRotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes fall {
+            to { transform: translateY(100vh); }
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.3; }
+            50% { opacity: 0.8; }
+            100% { opacity: 0.3; }
+        }
+
+        @keyframes flicker {
+            0% { opacity: 0.8; }
+            50% { opacity: 0.3; }
+           100% { opacity: 0.8; }
+        }
+
+        @keyframes pulseMove {
+            0% { 
+                opacity: 0;
+                width: 0px;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% { 
+                opacity: 0;
+                width: 100%;
+            }
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Hex code rain */
+        .hex-code {
+            position: absolute;
+            font-size: 0.8rem;
+            opacity: 0.3;
+            animation: fall linear forwards;
+            color: #00ff41;
+            text-shadow: 0 0 2px #00ff41;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* Bandwidth utilization specific styles */
+        .bandwidth-usage-bar {
+            height: 5px;
+            background: #003300;
+            border-radius: 3px;
+            margin-top: 5px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .bandwidth-usage-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00cc33, #00ff41);
+            width: 0%;
+            transition: width 0.5s ease-in-out;
+        }
+        
+        .bandwidth-threshold {
+            position: absolute;
+            height: 100%;
+            width: 2px;
+            background: #ff0066;
+            top: 0;
+            left: 80%;
+            box-shadow: 0 0 5px #ff0066;
+        }
+        
+        .bandwidth-alert {
+            color: #ff0066;
+            text-shadow: 0 0 5px #ff0066;
+            animation: flicker 1s infinite;
+        }
+
+        /* System Load specific styles */
+        .system-load-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .system-load-stat {
+            background: rgba(0, 20, 0, 0.5);
+            border: 1px solid #00cc33;
+            border-radius: 4px;
+            padding: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .system-load-label {
+            color: #00cc99;
+            margin-bottom: 5px;
+        }
+        
+        .system-load-value {
+            color: #00ffcc;
+            font-weight: bold;
+            text-shadow: 0 0 3px #00ff41;
+        }
+        
+        .process-list {
+            margin-top: 15px;
+            max-height: 120px;
+            overflow-y: auto;
+            background: rgba(0, 10, 0, 0.5);
+            border: 1px solid rgba(0, 255, 65, 0.2);
+            padding: 8px;
+            font-size: 0.8rem;
+        }
+        
+        .process-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            padding-bottom: 3px;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.1);
+        }
+        
+        .process-name {
+            color: #00ff99;
+        }
+        
+        .process-cpu {
+            color: #ff0066;
+        }
+        
+        .process-memory {
+            color: #00ccff;
+        }
+    </style>
+</head>
+<body>
+    <!-- Scan lines effect -->
+    <div class="scan-lines"></div>
+    
+    <!-- matrix for background effect -->
+    <canvas id="matrixCanvas"></canvas>
+    
+    <!-- Terminal header -->
+    <div class="terminal-header">
+        <div class="terminal-title">CYBERNET SECURITY TERMINAL</div>
+        <div class="access-codes">
+            <div class="code">CD/C513B4L</div>
+            <div class="code">233/CPX86.7</div>
+            <div class="code">480/AC593</div>
+        </div>
+    </div>
+
+    <!-- Main dashboard -->
+    <div class="dashboard">
+        <!-- Left top - Globe/Radar -->
+        <div class="panel">
+            <div class="panel-title">GLOBAL SURVEILLANCE</div>
+            <div class="globe-container">
+                <canvas id="globeCanvas"></canvas>
+                <div class="radar-sweep"></div>
+                <div class="target-info" id="targetInfo">
+                    <h4>TARGET INFORMATION</h4>
+                    <p>ID: <span id="targetId">N/A</span></p>
+                    <p>Location: <span id="targetLocation">N/A</span></p>
+                    <p>Status: <span id="targetStatus">N/A</span></p>
+                    <p>Signal Strength:</p>
+                    <div class="signal-strength">
+                        <div class="signal-fill" id="targetSignal"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="globe-controls">
+                <button class="cyber-button" id="zoomInBtn">ZOOM +</button>
+                <button class="cyber-button" id="zoomOutBtn">ZOOM -</button>
+                <button class="cyber-button" id="trackingBtn">TRACK</button>
+            </div>
+            <div class="status">
+                <div class="status-indicator active"></div>
+                <div>ACTIVE TRACKING: <span id="trackingCount">12</span> TARGETS</div>
+            </div>
+        </div>
+
+        <!-- Center - Circuit Board -->
+        <div class="panel circuit-board">
+            <div class="panel-title">NETWORK CORE</div>
+            <div class="circuit-grid" id="circuitGrid"></div>
+            <div class="button-group">
+                <button class="cyber-button" id="encryptBtn">ENCRYPT</button>
+                <button class="cyber-button" id="routeBtn">ROUTE</button>
+                <button class="cyber-button" id="scanBtn">SCAN</button>
+            </div>
+            <div class="status">
+                <div class="status-indicator" id="coreStatus"></div>
+                <div>STATUS: <span id="coreStatusText">IDLE</span></div>
+            </div>
+        </div>
+
+        <!-- Right top - Bandwidth Utilization -->
+        <div class="panel">
+            <div class="panel-title">BANDWIDTH UTILIZATION</div>
+            <div class="chart-container">
+                <canvas id="bandwidthChart"></canvas>
+            </div>
+            <div class="bandwidth-stats">
+                <div class="bandwidth-stat">
+                    <span class="bandwidth-value" id="currentBandwidth">0 MB/s</span>
+                    <span class="bandwidth-label">CURRENT</span>
+                </div>
+                <div class="bandwidth-stat">
+                    <span class="bandwidth-value" id="peakBandwidth">0 MB/s</span>
+                    <span class="bandwidth-label">PEAK</span>
+                </div>
+                <div class="bandwidth-stat">
+                    <span class="bandwidth-value" id="averageBandwidth">0 MB/s</span>
+                    <span class="bandwidth-label">AVERAGE</span>
+                </div>
+            </div>
+            <div class="status">
+                <div class="status-indicator active"></div>
+                <div>NETWORK STATUS: <span id="networkStatus">OPTIMAL</span></div>
+            </div>
+            <div class="bandwidth-usage-bar">
+                <div class="bandwidth-usage-fill" id="bandwidthUsageFill"></div>
+                <div class="bandwidth-threshold"></div>
+            </div>
+        </div>
+
+        <!-- Left bottom - Transaction Data Stream -->
+        <div class="panel">
+            <div class="panel-title">DATA STREAM - TRANSACTION LOG</div>
+            <div class="transaction-stream" id="transactionStream"></div>
+            <div class="status">
+                <div class="status-indicator active"></div>
+                <div>ENCRYPTION: AES-256 ACTIVE</div>
+            </div>
+        </div>
+
+        <!-- Right bottom - System Load -->
+        <div class="panel">
+            <div class="panel-title">SYSTEM LOAD</div>
+            <div class="chart-container">
+                <canvas id="systemLoadChart"></canvas>
+            </div>
+            <div class="system-load-stats">
+                <div class="system-load-stat">
+                    <div class="system-load-label">ACTIVE PROCESSES</div>
+                    <div class="system-load-value" id="activeProcesses">0</div>
+                </div>
+                <div class="system-load-stat">
+                    <div class="system-load-label">CPU USAGE</div>
+                    <div class="system-load-value" id="cpuUsage">0%</div>
+                </div>
+                <div class="system-load-stat">
+                    <div class="system-load-label">MEMORY USAGE</div>
+                    <div class="system-load-value" id="memoryUsage">0%</div>
+                </div>
+                <div class="system-load-stat">
+                    <div class="system-load-label">DISK I/O</div>
+                    <div class="system-load-value" id="diskIO">0 MB/s</div>
+                </div>
+            </div>
+            <div class="process-list" id="processList">
+                <!-- Process list will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Terminal Output -->
+    <div class="terminal-output" id="terminalOutput"></div>
+
+    <!-- Command Terminal -->
+    <div class="command-terminal">
+        <div class="terminal-input">
+            <span class="prompt">> </span>
+            <input type="text" id="commandInput" placeholder="TYPE COMMAND..." autocomplete="off">
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let circuitNodes = [];
+        let circuitLines = [];
+        let pulseInterval;
+        let activePulses = [];
+        let coreStatus = 'idle';
+        let terminalHistory = [];
+        let historyIndex = -1;
+        let transactionInterval;
+        
+        // Enhanced globe variables
+        let globeScene, globeCamera, globeRenderer, globeEarth;
+        let globeTargets = [];
+        let raycaster = new THREE.Raycaster();
+        let mouse = new THREE.Vector2();
+        let isTracking = false;
+        let zoomLevel = 3;
+        
+        // Bandwidth monitoring variables
+        let bandwidthChart;
+        let bandwidthData = {
+            labels: ['NA-WEST', 'NA-EAST', 'EU', 'ASIA', 'OCE', 'SA'],
+            datasets: [{
+                label: 'MB/s',
+                data: [0, 0, 0, 0, 0, 0],
+                backgroundColor: 'rgba(0, 255, 65, 0.3)',
+                borderColor: '#00ff41',
+                borderWidth: 1
+            }]
+        };
+        let bandwidthHistory = [];
+        let peakBandwidth = 0;
+        let bandwidthUpdateInterval;
+
+        // System Load variables
+        let systemLoadChart;
+        let systemLoadData = {
+            labels: [],
+            datasets: [
+                {
+                    label: 'CPU %',
+                    data: [],
+                    borderColor: '#00ff41',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: 'rgba(0, 255, 65, 0.1)',
+                    pointBackgroundColor: '#00ff41',
+                    pointBorderColor: '#000',
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                },
+                {
+                    label: 'Memory %',
+                    data: [],
+                    borderColor: '#00ccff',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: 'rgba(0, 204, 255, 0.1)',
+                    pointBackgroundColor: '#00ccff',
+                    pointBorderColor: '#000',
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                },
+                {
+                    label: 'Disk I/O',
+                    data: [],
+                    borderColor: '#ff0066',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: 'rgba(255, 0, 102, 0.1)',
+                    pointBackgroundColor: '#ff0066',
+                    pointBorderColor: '#000',
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                }
+            ]
+        };
+        let systemLoadUpdateInterval;
+        let activeProcesses = [];
+        let processNames = [
+            'systemd', 'kthreadd', 'migration', 'ksoftirqd', 'rcu_sched', 'rcu_bh',
+            'sshd', 'bash', 'chrome', 'node', 'python', 'java', 'mysqld', 'nginx',
+            'php-fpm', 'dockerd', 'containerd', 'vault', 'redis', 'memcached',
+            'postgres', 'mongod', 'apache2', 'systemd-journal', 'systemd-udevd'
+        ];
+
+        // Canvas-based Matrix rain background
+        function createMatrixCanvas() {
+            const canvas = document.getElementById('matrixCanvas');
+            const ctx = canvas.getContext('2d');
+
+            let fontSize = 14;
+            let columns = 0;
+            let drops = [];    
+            const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ@#$&*?';
+
+            function resize() {
+                // set canvas resolution to device pixels for crispness
+                const dpr = Math.max(1, window.devicePixelRatio || 1);
+                canvas.width = Math.floor(window.innerWidth * dpr);
+                canvas.height = Math.floor(window.innerHeight * dpr);
+                canvas.style.width = window.innerWidth + 'px';
+                canvas.style.height = window.innerHeight + 'px';
+
+                ctx.scale(dpr, dpr);
+
+                // compute columns for the displayed CSS pixels
+                columns = Math.floor(window.innerWidth / fontSize) + 1;
+                drops = new Array(columns).fill(0).map(() => Math.floor(Math.random() * window.innerHeight / fontSize));
+            }
+
+            // draw loop
+            function draw() {
+                // translucent background to create trails
+                ctx.fillStyle = 'rgba(0, 8, 0, 0.06)'; // slightly darker to make trails
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.font = `${fontSize}px monospace`;
+
+                for (let i = 0; i < columns; i++) {
+                    const x = i * fontSize;
+                    const y = drops[i] * fontSize;
+
+                    // pick character
+                    const text = chars.charAt(Math.floor(Math.random() * chars.length));
+
+                    // draw faded body
+                    ctx.fillStyle = 'rgba(0, 255, 65, 0.35)';
+                    ctx.fillText(text, x, y);
+
+                    // draw brighter head (gives the "bright falling head" effect)
+                    ctx.fillStyle = 'rgba(180, 255, 200, 0.9)';
+                    ctx.fillText(text, x, y);
+
+                    // move drop down; reset sometimes when it goes off screen
+                    if (y > window.innerHeight && Math.random() > 0.975) {
+                        drops[i] = 0;
+                    } else {
+                        drops[i]++;
+                    }
+                }
+
+                requestAnimationFrame(draw);
+            }
+
+            // init
+            resize();
+            window.addEventListener('resize', () => {
+                // reset transform before resizing to avoid cumulative scales
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                resize();
+            });
+
+            // start loop
+            requestAnimationFrame(draw);
+
+            // return an object if you want to expose controls (not required)
+            return {
+                setFontSize: (size) => {
+                    fontSize = size;
+                    resize();
+                }
+            };
+        }
+
+        // Create circuit board with interactive elements
+        function createCircuitBoard() {
+            const grid = document.getElementById('circuitGrid');
+            const width = grid.offsetWidth;
+            const height = grid.offsetHeight;
+            const nodeSize = 8;
+            const cols = Math.floor(width / 40);
+            const rows = Math.floor(height / 40);
+            
+            // Clear previous nodes and lines
+            grid.innerHTML = '';
+            circuitNodes = [];
+            circuitLines = [];
+            
+            // Create nodes
+            for (let i = 0; i < rows; i++) {
+                for (let j = 0; j < cols; j++) {
+                    if (Math.random() > 0.7) {
+                        const node = document.createElement('div');
+                        node.className = 'circuit-node';
+                        const x = j * 40 + 20;
+                        const y = i * 40 + 20;
+                        node.style.left = `${x}px`;
+                        node.style.top = `${y}px`;
+                        
+                        // Store node data
+                        circuitNodes.push({
+                            element: node,
+                            x: x + nodeSize/2,
+                            y: y + nodeSize/2,
+                            connections: []
+                        });
+                        
+                        grid.appendChild(node);
+                    }
+                }
+            }
+            
+            // Create connections
+            circuitNodes.forEach((node, index) => {
+                // Find closest nodes to connect to
+                const closestNodes = circuitNodes
+                    .filter((n, i) => i !== index)
+                    .map(n => ({
+                        node: n,
+                        distance: Math.sqrt(Math.pow(n.x - node.x, 2) + Math.pow(n.y - node.y, 2))
+                    }))
+                    .filter(n => n.distance < 150)
+                    .sort((a, b) => a.distance - b.distance)
+                    .slice(0, Math.floor(Math.random() * 3) + 1); // Connect to 1-3 nodes
+                
+                closestNodes.forEach(closest => {
+                    const targetNode = closest.node;
+                    const distance = closest.distance;
+                    
+                    // Check if connection already exists
+                    const connectionExists = circuitLines.some(line => 
+                        (line.from === node && line.to === targetNode) || 
+                        (line.from === targetNode && line.to === node)
+                    );
+                    
+                    if (!connectionExists && Math.random() > 0.3) {
+                        const line = document.createElement('div');
+                        line.className = 'circuit-line';
+                        line.style.width = `${distance}px`;
+                        line.style.height = '2px';
+                        line.style.left = `${node.x}px`;
+                        line.style.top = `${node.y}px`;
+                        
+                        const angle = Math.atan2(targetNode.y - node.y, targetNode.x - node.x) * 180 / Math.PI;
+                        line.style.transform = `rotate(${angle}deg)`;
+                        line.style.transformOrigin = 'top left';
+                        
+                        grid.appendChild(line);
+                        
+                        // Store line data
+                        const lineData = {
+                            element: line,
+                            from: node,
+                            to: targetNode,
+                            distance: distance,
+                            angle: angle
+                        };
+                        
+                        circuitLines.push(lineData);
+                        
+                        // Add to node connections
+                        node.connections.push(lineData);
+                        targetNode.connections.push(lineData);
+                    }
+                });
+            });
+            
+            // Start pulsing animation
+            startPulseAnimation();
+        }
+
+        // Start pulse animation on circuit lines
+        function startPulseAnimation() {
+            clearInterval(pulseInterval);
+            
+            pulseInterval = setInterval(() => {
+                if (circuitLines.length > 0 && coreStatus === 'idle') {
+                    const randomLine = circuitLines[Math.floor(Math.random() * circuitLines.length)];
+                    createPulse(randomLine);
+                }
+            }, 800);
+        }
+
+        // Create a pulse along a circuit line
+        function createPulse(line) {
+            const pulse = document.createElement('div');
+            pulse.className = 'circuit-pulse';
+            pulse.style.left = `${line.from.x}px`;
+            pulse.style.top = `${line.from.y}px`;
+            pulse.style.transform = `rotate(${line.angle}deg)`;
+            pulse.style.transformOrigin = 'top left';
+            
+            document.getElementById('circuitGrid').appendChild(pulse);
+            
+            // Store active pulse
+            activePulses.push(pulse);
+            
+            // Remove pulse after animation completes
+            setTimeout(() => {
+                if (pulse.parentNode) {
+                    pulse.parentNode.removeChild(pulse);
+                }
+                activePulses = activePulses.filter(p => p !== pulse);
+            }, 2000);
+        }
+
+        // Create transaction data stream
+        function createTransactionStream() {
+            const transactionStream = document.getElementById('transactionStream');
+            transactionStream.innerHTML = '';
+            
+            // Start updating the stream
+            updateTransactionStream();
+            
+            // Set up interval for continuous updates
+            transactionInterval = setInterval(updateTransactionStream, 2000);
+        }
+        
+        // Update transaction stream with new data
+        function updateTransactionStream() {
+            const transactionStream = document.getElementById('transactionStream');
+            const transactionTypes = ['cc', 'tel', 'web'];
+            const type = transactionTypes[Math.floor(Math.random() * transactionTypes.length)];
+            
+            // Create new transaction line
+            const transactionLine = document.createElement('div');
+            transactionLine.className = 'transaction-line';
+            
+            // Get current time
+            const now = new Date();
+            const timeStr = now.toTimeString().split(' ')[0];
+            
+            // Generate transaction based on type
+            let transactionHtml = '';
+            
+            switch(type) {
+                case 'cc':
+                    const vendors = ['AMZN', 'NFLX', 'EBAY', 'WMT', 'TGT', 'MCD'];
+                    const vendor = vendors[Math.floor(Math.random() * vendors.length)];
+                    const amount = (Math.random() * 500 + 5).toFixed(2);
+                    transactionHtml = `
+                        <span class="transaction-type cc">CC</span>
+                        <span class="transaction-time">${timeStr}</span>
+                        <span class="transaction-details">${vendor} | $${amount}</span>
+                    `;
+                    break;
+                    
+                case 'tel':
+                    const prefixes = ['415', '650', '212', '310', '818', '617'];
+                    const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+                    const caller = `${prefix}-${Math.floor(Math.random() * 900 + 100)}-${Math.floor(Math.random() * 9000 + 1000)}`;
+                    const receiver = `${prefix}-${Math.floor(Math.random() * 900 + 100)}-${Math.floor(Math.random() * 9000 + 1000)}`;
+                    const duration = `${Math.floor(Math.random() * 10 + 1)}m${Math.floor(Math.random() * 60)}s`;
+                    transactionHtml = `
+                        <span class="transaction-type tel">TEL</span>
+                        <span class="transaction-time">${timeStr}</span>
+                        <span class="transaction-details">${caller} → ${receiver} | ${duration}</span>
+                    `;
+                    break;
+                    
+                case 'web':
+                    const servers = ['104.18.32.156', '172.217.6.206', '151.101.1.69', '13.32.242.13', '52.222.143.30'];
+                    const clients = ['192.168.1.', '10.0.0.', '172.16.32.'];
+                    const clientPrefix = clients[Math.floor(Math.random() * clients.length)];
+                    const client = clientPrefix + Math.floor(Math.random() * 255);
+                    const server = servers[Math.floor(Math.random() * servers.length)];
+                    const resources = ['/index.html', '/api/data', '/images/logo.png', '/products/123', '/user/profile'];
+                    const resource = resources[Math.floor(Math.random() * resources.length)];
+                    transactionHtml = `
+                        <span class="transaction-type web">WEB</span>
+                        <span class="transaction-time">${timeStr}</span>
+                        <span class="transaction-details">${client} → ${server}${resource}</span>
+                    `;
+                    break;
+            }
+            
+            transactionLine.innerHTML = transactionHtml;
+            transactionStream.appendChild(transactionLine);
+            
+            // Auto-scroll to bottom
+            transactionStream.scrollTop = transactionStream.scrollHeight;
+            
+            // Remove oldest transaction if we have too many
+            if (transactionStream.children.length > 15) {
+                transactionStream.removeChild(transactionStream.firstChild);
+            }
+        }
+
+        // Create falling hex codes (Matrix rain)
+        function createMatrixRain() {
+            const chars = '0123456789ABCDEF';
+            
+            setInterval(() => {
+                const hexCode = document.createElement('div');
+                hexCode.className = 'hex-code';
+                hexCode.innerText = Array(16).fill(0).map(() => 
+                    chars.charAt(Math.floor(Math.random() * chars.length))).join('');
+                
+                hexCode.style.left = `${Math.random() * 100}vw`;
+                hexCode.style.top = '-30px';
+                hexCode.style.animationDuration = `${Math.random() * 5 + 5}s`;
+                hexCode.style.opacity = Math.random() * 0.4 + 0.1;
+                
+                document.body.appendChild(hexCode);
+                
+                setTimeout(() => {
+                    hexCode.remove();
+                }, 10000);
+            }, 100);
+        }
+
+        // Initialize bandwidth chart
+        function initBandwidthChart() {
+            const bandwidthCtx = document.getElementById('bandwidthChart').getContext('2d');
+            
+            bandwidthChart = new Chart(bandwidthCtx, {
+                type: 'bar',
+                data: bandwidthData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 500,
+                            grid: {
+                                color: 'rgba(0, 255, 65, 0.1)'
+                            },
+                            ticks: {
+                                color: '#00cc99',
+                                callback: function(value) {
+                                    return value + ' MB/s';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                color: '#00cc99'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.parsed.y + ' MB/s';
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        duration: 500,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+            
+            // Start updating bandwidth data
+            startBandwidthMonitoring();
+        }
+
+        // Start bandwidth monitoring
+        function startBandwidthMonitoring() {
+            clearInterval(bandwidthUpdateInterval);
+            
+            bandwidthUpdateInterval = setInterval(() => {
+                updateBandwidthData();
+            }, 2000);
+        }
+
+        // Update bandwidth data with realistic values
+        function updateBandwidthData() {
+            // Generate realistic bandwidth values for each region
+            const newData = bandwidthData.labels.map((label, index) => {
+                // Base value with some randomness
+                let value = 150 + Math.random() * 300;
+                
+                // Adjust based on time of day (simulated)
+                const hour = new Date().getHours();
+                if (hour >= 8 && hour <= 18) {
+                    // Business hours - higher usage
+                    value *= 1.3;
+                } else if (hour >= 19 && hour <= 23) {
+                    // Evening - streaming hours
+                    value *= 1.5;
+                } else {
+                    // Night - lower usage
+                    value *= 0.7;
+                }
+                
+                // Add some spikes randomly
+                if (Math.random() > 0.8) {
+                    value *= 1.5;
+                }
+                
+                // Ensure value doesn't exceed 500 MB/s
+                return Math.min(Math.round(value), 500);
+            });
+            
+            // Update chart data
+            bandwidthChart.data.datasets[0].data = newData;
+            bandwidthChart.update();
+            
+            // Calculate current total bandwidth
+            const currentBandwidth = newData.reduce((sum, value) => sum + value, 0);
+            
+            // Update bandwidth history
+            bandwidthHistory.push(currentBandwidth);
+            if (bandwidthHistory.length > 10) {
+                bandwidthHistory.shift();
+            }
+            
+            // Update peak bandwidth
+            peakBandwidth = Math.max(peakBandwidth, currentBandwidth);
+            
+            // Calculate average bandwidth
+            const averageBandwidth = Math.round(bandwidthHistory.reduce((sum, value) => sum + value, 0) / bandwidthHistory.length);
+            
+            // Update UI elements
+            document.getElementById('currentBandwidth').textContent = currentBandwidth + ' MB/s';
+            document.getElementById('peakBandwidth').textContent = peakBandwidth + ' MB/s';
+            document.getElementById('averageBandwidth').textContent = averageBandwidth + ' MB/s';
+            
+            // Update usage bar
+            const usagePercentage = (currentBandwidth / (bandwidthData.labels.length * 500)) * 100;
+            document.getElementById('bandwidthUsageFill').style.width = usagePercentage + '%';
+            
+            // Update network status
+            const networkStatus = document.getElementById('networkStatus');
+            if (usagePercentage > 80) {
+                networkStatus.textContent = 'CRITICAL';
+                networkStatus.className = 'bandwidth-alert';
+            } else if (usagePercentage > 60) {
+                networkStatus.textContent = 'HIGH';
+                networkStatus.className = '';
+            } else {
+                networkStatus.textContent = 'OPTIMAL';
+                networkStatus.className = '';
+            }
+        }
+
+        // Initialize system load chart
+        function initSystemLoadChart() {
+            const systemLoadCtx = document.getElementById('systemLoadChart').getContext('2d');
+            
+            // Initialize with empty data
+            for (let i = 0; i < 6; i++) {
+                systemLoadData.labels.push('');
+                systemLoadData.datasets[0].data.push(0);
+                systemLoadData.datasets[1].data.push(0);
+                systemLoadData.datasets[2].data.push(0);
+            }
+            
+            systemLoadChart = new Chart(systemLoadCtx, {
+                type: 'line',
+                data: systemLoadData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: {
+                                color: 'rgba(0, 255, 65, 0.1)'
+                            },
+                            ticks: {
+                                color: '#00cc99',
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(0, 255, 65, 0.1)'
+                            },
+                            ticks: {
+                                color: '#00cc99'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#00cc99'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Start updating system load data
+            startSystemLoadMonitoring();
+        }
+
+        // Start system load monitoring
+        function startSystemLoadMonitoring() {
+            clearInterval(systemLoadUpdateInterval);
+            
+            systemLoadUpdateInterval = setInterval(() => {
+                updateSystemLoadData();
+            }, 2000);
+        }
+
+        // Update system load data
+        function updateSystemLoadData() {
+            // Generate realistic system load values
+            const now = new Date();
+            const timeLabel = now.toTimeString().split(' ')[0].substring(0, 5);
+            
+            // Update labels - keep only last 6 entries
+            if (systemLoadData.labels.length >= 6) {
+                systemLoadData.labels.shift();
+                systemLoadData.datasets[0].data.shift();
+                systemLoadData.datasets[1].data.shift();
+                systemLoadData.datasets[2].data.shift();
+            }
+            
+            systemLoadData.labels.push(timeLabel);
+            
+            // Generate CPU usage with realistic patterns
+            let cpuUsage;
+            if (Math.random() > 0.9) {
+                // Occasionally spike CPU usage
+                cpuUsage = Math.floor(Math.random() * 40) + 60;
+            } else {
+                // Normal fluctuations
+                cpuUsage = Math.floor(Math.random() * 40) + 20;
+            }
+            systemLoadData.datasets[0].data.push(cpuUsage);
+            
+            // Generate memory usage (more stable than CPU)
+            const memoryUsage = Math.floor(Math.random() * 30) + 50;
+            systemLoadData.datasets[1].data.push(memoryUsage);
+            
+            // Generate disk I/O (in MB/s, not percentage)
+            const diskIO = Math.floor(Math.random() * 30) + 10;
+            systemLoadData.datasets[2].data.push(diskIO);
+            
+            // Update the chart
+            systemLoadChart.update();
+            
+            // Update the stats display
+            document.getElementById('cpuUsage').textContent = cpuUsage + '%';
+            document.getElementById('memoryUsage').textContent = memoryUsage + '%';
+            document.getElementById('diskIO').textContent = diskIO + ' MB/s';
+            
+            // Update process list
+            updateProcessList(cpuUsage);
+        }
+
+        // Update process list
+        function updateProcessList(cpuUsage) {
+            const processList = document.getElementById('processList');
+            
+            // Randomly add or remove processes
+            if (Math.random() > 0.7 && activeProcesses.length < 10) {
+                // Add a new process
+                const newProcess = {
+                    id: Date.now(),
+                    name: processNames[Math.floor(Math.random() * processNames.length)],
+                    cpu: Math.floor(Math.random() * 20) + 1,
+                    memory: Math.floor(Math.random() * 10) + 1
+                };
+                activeProcesses.push(newProcess);
+            } else if (Math.random() > 0.8 && activeProcesses.length > 3) {
+                // Remove a process
+                activeProcesses.splice(Math.floor(Math.random() * activeProcesses.length), 1);
+            }
+            
+            // Update CPU usage for existing processes
+            activeProcesses.forEach(process => {
+                // Randomly change CPU usage
+                process.cpu = Math.max(1, Math.min(process.cpu + Math.floor(Math.random() * 5) - 2, 30));
+            });
+            
+            // Update the process count
+            document.getElementById('activeProcesses').textContent = activeProcesses.length;
+            
+            // Clear the list
+            processList.innerHTML = '';
+            
+            // Add processes to the list
+            activeProcesses.forEach(process => {
+                const processItem = document.createElement('div');
+                processItem.className = 'process-item';
+                processItem.innerHTML = `
+                    <span class="process-name">${process.name}</span>
+                    <span>
+                        <span class="process-cpu">CPU:${process.cpu}%</span>
+                        <span class="process-memory"> MEM:${process.memory}%</span>
+                    </span>
+                `;
+                processList.appendChild(processItem);
+            });
+        }
+
+        // Enhanced createGlobe function
+        function createGlobe() {
+            const canvas = document.getElementById('globeCanvas');
+            const width = canvas.clientWidth;
+            const height = canvas.clientHeight;
+            
+            // Scene setup
+            globeScene = new THREE.Scene();
+            globeCamera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
+            globeRenderer = new THREE.WebGLRenderer({ 
+                canvas: canvas,
+                antialias: true,
+                alpha: true
+            });
+            globeRenderer.setSize(width, height);
+            
+            // Create Earth
+            const geometry = new THREE.SphereGeometry(1.5, 32, 32);
+            
+            // Create texture with grid lines
+            const canvasTexture = document.createElement('canvas');
+            canvasTexture.width = 512;
+            canvasTexture.height = 512;
+            const ctx = canvasTexture.getContext('2d');
+            
+            // Draw grid on texture
+            ctx.fillStyle = '#001a00';
+            ctx.fillRect(0, 0, 512, 512);
+            
+            ctx.strokeStyle = '#00cc33';
+            ctx.lineWidth = 1;
+            
+            // Draw longitude lines
+            for (let i = 0; i <= 12; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * 42.66, 0);
+                ctx.lineTo(i * 42.66, 512);
+                ctx.stroke();
+            }
+            
+            // Draw latitude lines
+            for (let i = 0; i <= 12; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, i * 42.66);
+                ctx.lineTo(512, i * 42.66);
+                ctx.stroke();
+            }
+            
+            const texture = new THREE.CanvasTexture(canvasTexture);
+            const material = new THREE.MeshBasicMaterial({ 
+                map: texture,
+                wireframe: false,
+                transparent: true,
+                opacity: 0.9
+            });
+            
+            globeEarth = new THREE.Mesh(geometry, material);
+            globeScene.add(globeEarth);
+            
+            // Add wireframe overlay
+            const wireframe = new THREE.WireframeGeometry(geometry);
+            const wireframeMaterial = new THREE.LineBasicMaterial({
+                color: '#00ff41',
+                transparent: true,
+                opacity: 0.3
+            });
+            const wireframeMesh = new THREE.LineSegments(wireframe, wireframeMaterial);
+            globeEarth.add(wireframeMesh);
+            
+            // Generate random targets
+            generateTargets(12);
+            
+            // Position camera
+            globeCamera.position.z = zoomLevel;
+            
+            // Add ambient light
+            const ambientLight = new THREE.AmbientLight(0x003300);
+            globeScene.add(ambientLight);
+            
+            // Add directional light
+            const directionalLight = new THREE.DirectionalLight(0x00ff99, 0.5);
+            directionalLight.position.set(5, 3, 5);
+            globeScene.add(directionalLight);
+            
+            // Handle window resize
+            window.addEventListener('resize', () => {
+                globeCamera.aspect = canvas.clientWidth / canvas.clientHeight;
+                globeCamera.updateProjectionMatrix();
+                globeRenderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            });
+            
+            // Add click event listener for target selection
+            canvas.addEventListener('click', onCanvasClick, false);
+            
+            // Set up globe controls
+            document.getElementById('zoomInBtn').addEventListener('click', () => {
+                if (zoomLevel > 2) {
+                    zoomLevel -= 0.5;
+                    globeCamera.position.z = zoomLevel;
+                }
+            });
+            
+            document.getElementById('zoomOutBtn').addEventListener('click', () => {
+                if (zoomLevel < 8) {
+                    zoomLevel += 0.5;
+                    globeCamera.position.z = zoomLevel;
+                }
+            });
+            
+            document.getElementById('trackingBtn').addEventListener('click', toggleTracking);
+            
+            // Animation
+            animateGlobe();
+        }
+        
+        // Generate random targets on the globe
+        function generateTargets(count) {
+            // Clear existing targets
+            globeTargets.forEach(target => globeScene.remove(target));
+            globeTargets = [];
+            
+            const cities = [
+                { name: "New York", lat: 40.7128, lon: -74.0060 },
+                { name: "London", lat: 51.5074, lon: -0.1278 },
+                { name: "Tokyo", lat: 35.6895, lon: 139.6917 },
+                { name: "Shanghai", lat: 31.2304, lon: 121.4737 },
+                { name: "Moscow", lat: 55.7558, lon: 37.6173 },
+                { name: "Dubai", lat: 25.276987, lon: 55.296249 },
+                { name: "Sydney", lat: -33.8688, lon: 151.2093 },
+                { name: "San Francisco", lat: 37.7749, lon: -122.4194 },
+                { name: "Berlin", lat: 52.5200, lon: 13.4050 },
+                { name: "Singapore", lat: 1.3521, lon: 103.8198 },
+                { name: "Paris", lat: 48.8566, lon: 2.3522 },
+                { name: "Rio de Janeiro", lat: -22.9068, lon: -43.1729 }
+            ];
+            
+            for (let i = 0; i < count; i++) {
+                const city = cities[i % cities.length];
+                const target = createTarget(city.lat, city.lon, i+1, city.name);
+                globeTargets.push(target);
+                globeScene.add(target);
+            }
+        }
+        
+        // Create a target at specific latitude and longitude
+        function createTarget(lat, lon, id, name) {
+            const phi = (90 - lat) * Math.PI / 180;
+            const theta = (180 - lon) * Math.PI / 180;
+            
+            const radius = 1.53; // Slightly larger than Earth's radius
+            
+            const x = -(radius * Math.sin(phi) * Math.cos(theta));
+            const y = radius * Math.cos(phi);
+            const z = radius * Math.sin(phi) * Math.sin(theta);
+            
+            const geometry = new THREE.SphereGeometry(0.05, 8, 8);
+            const material = new THREE.MeshBasicMaterial({ 
+                color: id % 3 === 0 ? '#ff0066' : (id % 3 === 1 ? '#00ffcc' : '#ffcc00')
+            });
+            
+            const target = new THREE.Mesh(geometry, material);
+            target.position.set(x, y, z);
+            
+            // Store target data for interaction
+            target.userData = {
+                id: id,
+                name: name,
+                lat: lat,
+                lon: lon,
+                status: Math.random() > 0.5 ? 'Active' : 'Inactive',
+                signalStrength: Math.floor(Math.random() * 100) + 1
+            };
+            
+            return target;
+        }
+        
+        // Handle canvas click for target selection
+        function onCanvasClick(event) {
+            const canvas = document.getElementById('globeCanvas');
+            const rect = canvas.getBoundingClientRect();
+            
+            mouse.x = ((event.clientX - rect.left) / canvas.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / canvas.height) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, globeCamera);
+            const intersects = raycaster.intersectObjects(globeTargets);
+            
+            if (intersects.length > 0) {
+                const target = intersects[0].object;
+                showTargetInfo(target.userData);
+                
+                // Add to terminal output
+                addTerminalOutput(`Selected target: ${target.userData.name} (ID: ${target.userData.id})`);
+            } else {
+                hideTargetInfo();
+            }
+        }
+        
+        // Show target information panel
+        function showTargetInfo(data) {
+            const infoPanel = document.getElementById('targetInfo');
+            document.getElementById('targetId').textContent = data.id;
+            document.getElementById('targetLocation').textContent = `${data.name} (${data.lat.toFixed(2)}, ${data.lon.toFixed(2)})`;
+            document.getElementById('targetStatus').textContent = data.status;
+            document.getElementById('targetSignal').style.width = `${data.signalStrength}%`;
+            
+            infoPanel.style.display = 'block';
+        }
+        
+        // Hide target information panel
+        function hideTargetInfo() {
+            document.getElementById('targetInfo').style.display = 'none';
+        }
+        
+        // Toggle tracking mode
+        function toggleTracking() {
+            isTracking = !isTracking;
+            const btn = document.getElementById('trackingBtn');
+            
+            if (isTracking) {
+                btn.textContent = "STOP TRACKING";
+                btn.style.background = 'rgba(80, 0, 0, 0.7)';
+                addTerminalOutput("Global tracking activated");
+            } else {
+                btn.textContent = "TRACK";
+                btn.style.background = 'rgba(0, 30, 0, 0.7)';
+                addTerminalOutput("Global tracking deactivated");
+            }
+        }
+        
+        // Animate the globe
+        function animateGlobe() {
+            requestAnimationFrame(animateGlobe);
+            
+            // Rotate Earth
+            globeEarth.rotation.y += 0.002;
+            
+            // If tracking is active, pulse the targets
+            if (isTracking) {
+                globeTargets.forEach(target => {
+                    const scale = 1 + 0.2 * Math.sin(Date.now() * 0.005);
+                    target.scale.set(scale, scale, scale);
+                });
+            } else {
+                globeTargets.forEach(target => {
+                    target.scale.set(1, 1, 1);
+                });
+            }
+            
+            globeRenderer.render(globeScene, globeCamera);
+        }
+
+        // Set core status
+        function setCoreStatus(status, text) {
+            coreStatus = status;
+            const statusIndicator = document.getElementById('coreStatus');
+            const statusText = document.getElementById('coreStatusText');
+            
+            statusText.textContent = text.toUpperCase();
+            
+            if (status === 'active') {
+                statusIndicator.classList.add('active');
+            } else {
+                statusIndicator.classList.remove('active');
+            }
+        }
+
+        // Encrypt action
+        function encryptAction() {
+            setCoreStatus('active', 'ENCRYPTING DATA...');
+            
+            // Intensify pulses
+            clearInterval(pulseInterval);
+            pulseInterval = setInterval(() => {
+                if (circuitLines.length > 0) {
+                    const randomLines = [...circuitLines]
+                        .sort(() => 0.5 - Math.random())
+                        .slice(0, Math.floor(circuitLines.length / 3));
+                    
+                    randomLines.forEach(line => {
+                        createPulse(line);
+                    });
+                }
+            }, 200);
+            
+            // Speed up transaction stream
+            clearInterval(transactionInterval);
+            transactionInterval = setInterval(updateTransactionStream, 500);
+            
+            // Reset after 5 seconds
+            setTimeout(() => {
+                setCoreStatus('idle', 'IDLE');
+                startPulseAnimation();
+                clearInterval(transactionInterval);
+                transactionInterval = setInterval(updateTransactionStream, 2000);
+                addTerminalOutput('Encryption completed successfully.');
+            }, 5000);
+            
+            addTerminalOutput('Starting encryption protocol...');
+        }
+
+        // Route action
+        function routeAction() {
+            setCoreStatus('active', 'ROUTING DATA...');
+            
+            // Create intense routing animation
+            clearInterval(pulseInterval);
+            
+            // Create multiple sequential pulses
+            let pulseCount = 0;
+            const maxPulses = 20;
+            
+            const routeInterval = setInterval(() => {
+                if (pulseCount >= maxPulses) {
+                    clearInterval(routeInterval);
+                    setCoreStatus('idle', 'IDLE');
+                    startPulseAnimation();
+                    addTerminalOutput('Routing completed. All packets delivered.');
+                    return;
+                }
+                
+                if (circuitLines.length > 0) {
+                    // Find a path through multiple nodes
+                    const startNode = circuitNodes[Math.floor(Math.random() * circuitNodes.length)];
+                    let currentNode = startNode;
+                    
+                    for (let i = 0; i < 5 && currentNode.connections.length > 0; i++) {
+                        const randomConnection = currentNode.connections[
+                            Math.floor(Math.random() * currentNode.connections.length)
+                        ];
+                        
+                        const targetNode = randomConnection.from === currentNode ? 
+                            randomConnection.to : randomConnection.from;
+                        
+                        createPulse(randomConnection);
+                        currentNode = targetNode;
+                    }
+                }
+                
+                pulseCount++;
+            }, 300);
+            
+            addTerminalOutput('Initiating data routing sequence...');
+        }
+
+        // Scan action
+        function scanAction() {
+            setCoreStatus('active', 'SCANNING NETWORK...');
+            
+            // Simulate scanning process
+            let scanProgress = 0;
+            const scanInterval = setInterval(() => {
+                scanProgress += 5;
+                
+                if (scanProgress > 100) {
+                    clearInterval(scanInterval);
+                    setCoreStatus('idle', 'IDLE');
+                    
+                    // Update tracking count with random value
+                    const trackingCount = Math.floor(Math.random() * 10) + 8;
+                    document.getElementById('trackingCount').textContent = trackingCount;
+                    
+                    addTerminalOutput(`Scan complete. Found ${trackingCount} potential threats.`);
+                    return;
+                }
+                
+                document.getElementById('coreStatusText').textContent = 
+                    `SCANNING... ${scanProgress}%`;
+                    
+                // Add random pulses during scan
+                if (circuitLines.length > 0 && Math.random() > 0.7) {
+                    const randomLine = circuitLines[Math.floor(Math.random() * circuitLines.length)];
+                    createPulse(randomLine);
+                }
+            }, 200);
+            
+            addTerminalOutput('Starting network security scan...');
+        }
+
+        // Add output to terminal
+        function addTerminalOutput(text) {
+            const output = document.getElementById('terminalOutput');
+            const line = document.createElement('div');
+            line.className = 'output-line';
+            line.textContent = `> ${text}`;
+            output.appendChild(line);
+            
+            // Show terminal output
+            output.classList.add('active');
+            
+            // Auto-scroll to bottom
+            output.scrollTop = output.scrollHeight;
+            
+            // Hide after delay
+            setTimeout(() => {
+                output.classList.remove('active');
+            }, 5000);
+        }
+
+        // Process command input
+        function processCommand(command) {
+            command = command.trim().toLowerCase();
+            
+            if (command === '') return;
+            
+            // Add to history
+            terminalHistory.push(command);
+            historyIndex = terminalHistory.length;
+            
+            // Process commands
+            switch(command) {
+                case 'help':
+                    addTerminalOutput('Available commands: help, status, encrypt, route, scan, clear, reboot');
+                    break;
+                    
+                case 'status':
+                    addTerminalOutput(`System status: ${coreStatus}`);
+                    addTerminalOutput(`Tracking ${document.getElementById('trackingCount').textContent} targets`);
+                    addTerminalOutput('Encryption: AES-256 ACTIVE');
+                    break;
+                    
+                case 'encrypt':
+                    encryptAction();
+                    break;
+                    
+                case 'route':
+                    routeAction();
+                    break;
+                    
+                case 'scan':
+                    scanAction();
+                    break;
+                    
+                case 'clear':
+                    document.getElementById('terminalOutput').innerHTML = '';
+                    break;
+                    
+                case 'reboot':
+                    addTerminalOutput('Initiating system reboot...');
+                    setTimeout(() => {
+                        location.reload();
+                    }, 2000);
+                    break;
+                    
+                default:
+                    addTerminalOutput(`Unknown command: ${command}. Type 'help' for available commands.`);
+            }
+        }
+
+        // Initialize everything
+        window.onload = function() {
+            createMatrixCanvas();
+            createCircuitBoard();
+            createTransactionStream();
+            initBandwidthChart();
+            initSystemLoadChart();
+            createGlobe();
+            
+            // Set up button events
+            document.getElementById('encryptBtn').addEventListener('click', encryptAction);
+            document.getElementById('routeBtn').addEventListener('click', routeAction);
+            document.getElementById('scanBtn').addEventListener('click', scanAction);
+            
+            // Set up command terminal
+            const commandInput = document.getElementById('commandInput');
+            const terminalOutput = document.getElementById('terminalOutput');
+            
+            commandInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    processCommand(commandInput.value);
+                    commandInput.value = '';
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (terminalHistory.length > 0) {
+                        if (historyIndex > 0) historyIndex--;
+                        commandInput.value = terminalHistory[historyIndex] || '';
+                    }
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (terminalHistory.length > 0) {
+                        if (historyIndex < terminalHistory.length - 1) historyIndex++;
+                        commandInput.value = terminalHistory[historyIndex] || '';
+                    }
+                }
+            });
+            
+            // Show terminal output when input is focused
+            commandInput.addEventListener('focus', () => {
+                terminalOutput.classList.add('active');
+            });
+            
+            commandInput.addEventListener('blur', () => {
+                setTimeout(() => {
+                    terminalOutput.classList.remove('active');
+                }, 200);
+            });
+            
+            // Initial status
+            setCoreStatus('idle', 'IDLE');
+            addTerminalOutput('System initialized. Type "help" for available commands.');
+        };
+
+        // Handle window resize
+        window.addEventListener('resize', function() {
+            createCircuitBoard();
+        });
+    </script>
+</body>
+</html>
